@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Secret Profit Gate · Zama FHE</title>
+
+    <!-- Required for Zama Relayer SDK -->
+    <meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin" />
+    <meta http-equiv="Cross-Origin-Embedder-Policy" content="require-corp" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <style>
+        :root {
+            --bg: #0a0d14;
+            --panel: #111827;
+            --panel-2: #0f172a;
+            --border: #1f2937;
+            --text: #e5e7eb;
+            --muted: #9ca3af;
+            --accent: #7c3aed;
+            --accent-2: #22d3ee;
+            --good: #34d399;
+            --bad: #fb7185;
+            --radius: 18px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background:
+                radial-gradient(900px 500px at 10% -10%, #1e1b4b, transparent),
+                radial-gradient(800px 600px at 90% 110%, #0f766e, transparent),
+                var(--bg);
+            font-family: Inter, system-ui, -apple-system, sans-serif;
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            padding: 32px;
+        }
+
+        .app {
+            width: 100%;
+            max-width: 960px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        .brand span {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .wallet {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .address {
+            font-size: 13px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            color: var(--muted);
+        }
+
+        button {
+            cursor: pointer;
+            border-radius: 999px;
+            border: none;
+            padding: 10px 18px;
+            font-weight: 600;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            color: #020617;
+        }
+
+        button.secondary {
+            background: var(--panel);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 22px;
+        }
+
+        .card {
+            background: linear-gradient(180deg, var(--panel), var(--panel-2));
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 22px;
+        }
+
+        .card h2 {
+            margin-top: 0;
+            font-size: 18px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+
+        .field label {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .field input {
+            background: #020617;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 16px;
+            color: var(--text);
+            outline: none;
+        }
+
+        .gate {
+            text-align: center;
+            padding: 26px;
+            border-radius: var(--radius);
+            border: 2px dashed var(--border);
+        }
+
+        .gate.good {
+            border-color: var(--good);
+        }
+
+        .gate.bad {
+            border-color: var(--bad);
+        }
+
+        .gate .icon {
+            font-size: 46px;
+            margin-bottom: 8px;
+        }
+
+        .gate .status {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .gate .desc {
+            font-size: 13px;
+            color: var(--muted);
+            margin-top: 6px;
+        }
+
+        footer {
+            margin-top: 18px;
+            font-size: 11px;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 860px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+
+        <header>
+            <div class="brand">
+                <h1>Secret Profit Gate</h1>
+                <span>Eligibility without revealing your PnL</span>
+            </div>
+
+            <div class="wallet">
+                <div class="address" id="addressBadge">Not connected</div>
+                <button id="connectBtn">Connect Wallet</button>
+            </div>
+        </header>
+
+        <div class="grid">
+            <!-- USER -->
+            <section class="card">
+                <h2>🔐 Submit Private PnL</h2>
+
+                <div class="field">
+                    <label>Your profit / loss (local only)</label>
+                    <input id="pnlInput" type="number" placeholder="e.g. 12000" />
+                </div>
+
+                <button id="submitBtn">Encrypt & Check Eligibility</button>
+
+                <p style="font-size:12px;color:var(--muted);margin-top:10px;">
+                    Your PnL is encrypted in the browser.<br />
+                    Smart contract never sees plaintext.
+                </p>
+            </section>
+
+            <!-- RESULT -->
+            <section class="card">
+                <h2>🏁 Pro League Gate</h2>
+
+                <div class="gate" id="gate">
+                    <div class="icon">⏳</div>
+                    <div class="status">No result yet</div>
+                    <div class="desc">Submit encrypted PnL to check eligibility</div>
+                </div>
+
+                <button class="secondary" style="margin-top:14px;" id="refreshBtn">
+                    Refresh result
+                </button>
+            </section>
+
+            <!-- ADMIN -->
+            <section class="card" id="adminCard" style="display:none;">
+                <h2>🛠 Admin · Minimum PnL</h2>
+
+                <div class="field">
+                    <label>Minimum required PnL</label>
+                    <input id="minPnLInput" type="number" placeholder="e.g. 10000" />
+                </div>
+
+                <button id="setMinBtn">Encrypt & Update Threshold</button>
+                <p id="adminStatus" style="font-size:12px;color:var(--muted);margin-top:10px;"></p>
+            </section>
+        </div>
+
+        <footer>
+            <span>Powered by Zama FHEVM</span>
+            <span>Contract: 0xeA58…3E02</span>
+        </footer>
+    </div>
+
+    <script type="module">
+        /* ========================================================
+           ZAMA • Branded Logger
+           ======================================================== */
+        const Z = {
+            log(...args) {
+                console.log(
+                    "%c[ZAMA]%c " + args.join(" "),
+                    "background:#6c47ff;color:#fff;padding:3px 6px;border-radius:4px;font-weight:bold;",
+                    "color:#e8e0ff;font-weight:500;"
+                );
+            },
+            event(...args) {
+                console.log(
+                    "%c⚡ EVENT%c " + args.join(" "),
+                    "background:#b598ff;color:#000;padding:3px 6px;border-radius:4px;font-weight:bold;",
+                    "color:#dcd2ff;font-weight:500;"
+                );
+            },
+            step(...args) {
+                console.log(
+                    "%c🔧 STEP%c " + args.join(" "),
+                    "background:#8a6eff;color:#fff;padding:3px 6px;border-radius:4px;font-weight:bold;",
+                    "color:#f2eaff;font-weight:500;"
+                );
+            },
+            tx(...args) {
+                console.log(
+                    "%c📡 TX%c " + args.join(" "),
+                    "background:#3d2c78;color:#fff;padding:3px 6px;border-radius:4px;font-weight:bold;",
+                    "color:#d8ccff;font-weight:500;"
+                );
+            },
+            ok(...args) {
+                console.log(
+                    "%c✔ SUCCESS%c " + args.join(" "),
+                    "background:#32d18a;color:#000;padding:3px 6px;border-radius:4px;font-weight:bold;",
+                    "color:#caffea;font-weight:500;"
+                );
+            },
+            warn(...args) {
+                console.log(
+                    "%c⚠ WARNING%c " + args.join(" "),
+                    "background:#ffcf5f;color:#000;padding:3px 6px;border-radius:4px;font-weight:bold;",
+                    "color:#fff5d6;font-weight:500;"
+                );
+            },
+            error(...args) {
+                console.log(
+                    "%c✖ ERROR%c " + args.join(" "),
+                    "background:#ff6b6b;color:#000;padding:3px 6px;border-radius:4px;font-weight:bold;",
+                    "color:#ffeaea;font-weight:500;"
+                );
+            },
+            block(title, obj) {
+                console.log(
+                    "%c" + title,
+                    "background:#6c47ff;color:#fff;font-weight:bold;padding:5px 10px;border-radius:6px;margin-top:6px;"
+                );
+                console.log(obj);
+            }
+        };
+
+        Z.log("ZAMA Logger initialized");
+
+        /* ========================================================
+           ORIGINAL SCRIPT (logic unchanged)
+           ======================================================== */
+
+        import { BrowserProvider, Contract } from "https://cdn.jsdelivr.net/npm/ethers@6.15.0/+esm";
+        import {
+            initSDK,
+            createInstance,
+            SepoliaConfig
+        } from "https://cdn.zama.org/relayer-sdk-js/0.3.0-6/relayer-sdk-js.js";
+
+        Z.step("Initializing Relayer SDK");
+        await initSDK();
+        Z.ok("Relayer SDK ready");
+
+        const CONTRACT_ADDRESS = "0xeA5821cBb6A84Cafc4b346a2A65bF12bD4DB3E02";
+        Z.log("Contract:", CONTRACT_ADDRESS);
+
+        const ABI = [
+            {
+                "inputs": [],
+                "stateMutability": "nonpayable",
+                "type": "constructor"
+            },
+            {
+                "inputs": [],
+                "name": "ZamaProtocolUnsupported",
+                "type": "error"
+            },
+            {
+                "anonymous": false,
+                "inputs": [
+                    {
+                        "indexed": true,
+                        "internalType": "address",
+                        "name": "user",
+                        "type": "address"
+                    },
+                    {
+                        "indexed": false,
+                        "internalType": "bytes32",
+                        "name": "decisionHandle",
+                        "type": "bytes32"
+                    }
+                ],
+                "name": "EligibilityChecked",
+                "type": "event"
+            },
+            {
+                "anonymous": false,
+                "inputs": [
+                    {
+                        "indexed": false,
+                        "internalType": "bytes32",
+                        "name": "thresholdHandle",
+                        "type": "bytes32"
+                    }
+                ],
+                "name": "ThresholdUpdated",
+                "type": "event"
+            },
+            {
+                "inputs": [],
+                "name": "confidentialProtocolId",
+                "outputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "",
+                        "type": "uint256"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [
+                    {
+                        "internalType": "address",
+                        "name": "user",
+                        "type": "address"
+                    }
+                ],
+                "name": "getEligibilityHandle",
+                "outputs": [
+                    {
+                        "internalType": "bytes32",
+                        "name": "",
+                        "type": "bytes32"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [],
+                "name": "getMyPnLHandle",
+                "outputs": [
+                    {
+                        "internalType": "bytes32",
+                        "name": "",
+                        "type": "bytes32"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [],
+                "name": "owner",
+                "outputs": [
+                    {
+                        "internalType": "address",
+                        "name": "",
+                        "type": "address"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [
+                    {
+                        "internalType": "externalEuint64",
+                        "name": "_minPnL",
+                        "type": "bytes32"
+                    },
+                    {
+                        "internalType": "bytes",
+                        "name": "proof",
+                        "type": "bytes"
+                    }
+                ],
+                "name": "setMinPnL",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [
+                    {
+                        "internalType": "externalEuint64",
+                        "name": "encPnL",
+                        "type": "bytes32"
+                    },
+                    {
+                        "internalType": "bytes",
+                        "name": "proof",
+                        "type": "bytes"
+                    }
+                ],
+                "name": "submitPnL",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [
+                    {
+                        "internalType": "address",
+                        "name": "newOwner",
+                        "type": "address"
+                    }
+                ],
+                "name": "transferOwnership",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            }
+        ];
+
+        let provider, signer, contract, relayer, account;
+
+        const gate = document.getElementById("gate");
+
+        function setGate(ok) {
+            gate.className = "gate " + (ok ? "good" : "bad");
+            gate.innerHTML = ok
+                ? `<div class="icon">🟢</div><div class="status">Eligible</div><div class="desc">Welcome to Pro League</div>`
+                : `<div class="icon">🔴</div><div class="status">Not eligible</div><div class="desc">PnL below threshold</div>`;
+        }
+
+        /* ===================== CONNECT ===================== */
+        connectBtn.onclick = async () => {
+            Z.event("Connect wallet");
+
+            provider = new BrowserProvider(window.ethereum);
+            await provider.send("eth_requestAccounts", []);
+            signer = await provider.getSigner();
+            account = await signer.getAddress();
+
+            const net = await provider.getNetwork();
+            Z.block("🔌 WALLET CONNECTED", {
+                account,
+                chainId: net.chainId.toString()
+            });
+
+            contract = new Contract(CONTRACT_ADDRESS, ABI, signer);
+            relayer = await createInstance({ ...SepoliaConfig, network: window.ethereum });
+
+            Z.ok("Contract & Relayer initialized");
+
+            addressBadge.textContent =
+                account.slice(0, 6) + "…" + account.slice(-4);
+
+            const owner = await contract.owner();
+            adminCard.style.display =
+                owner.toLowerCase() === account.toLowerCase() ? "block" : "none";
+        };
+
+        /* ===================== SUBMIT PNL ===================== */
+        submitBtn.onclick = async () => {
+            Z.event("Submit encrypted PnL");
+
+            const pnl = Number(pnlInput.value);
+            if (!Number.isFinite(pnl)) {
+                Z.warn("Invalid PnL input", pnl);
+                alert("Invalid PnL");
+                return;
+            }
+
+            Z.block("📝 USER INPUT", { pnl });
+
+            const input = relayer.createEncryptedInput(CONTRACT_ADDRESS, account);
+            input.add64(pnl);
+
+            Z.step("Encrypting PnL");
+            const { handles, inputProof } = await input.encrypt();
+            Z.block("🔐 ENCRYPTED HANDLE", handles);
+
+            Z.tx("Calling submitPnL()");
+            const tx = await contract.submitPnL(handles[0], inputProof);
+            Z.tx("TX HASH:", tx.hash);
+
+            await tx.wait();
+            Z.ok("submitPnL confirmed");
+
+            await refresh();
+        };
+
+        /* ===================== PUBLIC DECRYPT ===================== */
+        async function refresh() {
+            Z.event("Decrypt eligibility result");
+
+            const handle = await contract.getEligibilityHandle(account);
+            if (!handle || handle === "0x" + "0".repeat(64)) {
+                Z.warn("No eligibility handle yet");
+                return;
+            }
+
+            Z.step("Public decrypt handle", handle);
+            const res = await relayer.publicDecrypt([handle]);
+            Z.block("🌐 PUBLIC DECRYPT RESULT", res);
+
+            const eligible = Boolean(res.clearValues[handle]);
+            Z.ok("Eligibility:", eligible);
+
+            setGate(eligible);
+        }
+
+        refreshBtn.onclick = refresh;
+
+        /* ===================== ADMIN: SET MIN PNL ===================== */
+        setMinBtn.onclick = async () => {
+            Z.event("Admin: set minimum PnL");
+
+            const min = Number(minPnLInput.value);
+            if (!Number.isFinite(min)) {
+                Z.warn("Invalid minPnL", min);
+                alert("Invalid value");
+                return;
+            }
+
+            adminStatus.textContent = "Encrypting…";
+            Z.block("🔧 ADMIN INPUT", { min });
+
+            const input = relayer.createEncryptedInput(CONTRACT_ADDRESS, account);
+            input.add64(min);
+
+            Z.step("Encrypting threshold");
+            const { handles, inputProof } = await input.encrypt();
+            Z.block("🔐 THRESHOLD HANDLE", handles);
+
+            Z.tx("Calling setMinPnL()");
+            const tx = await contract.setMinPnL(handles[0], inputProof);
+            Z.tx("TX HASH:", tx.hash);
+
+            await tx.wait();
+            Z.ok("Threshold updated");
+
+            adminStatus.textContent = "✅ Threshold updated";
+        };
+    </script>
+
+</body>
+
+</html>
